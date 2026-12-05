@@ -5,7 +5,7 @@ function App() {
   const [form, setForm] = useState({ name: "", sku: "", category: "", price: "", quantity: "" });
 
   const fetchProducts = async () => {
-    const res = await fetch("http://localhost:5000/api/products");
+    const res = await fetch("https://stockmate-backend-ocn1.onrender.com/api/products");
     const data = await res.json();
     setProducts(data);
   };
@@ -14,7 +14,7 @@ function App() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await fetch("http://localhost:5000/api/products", {
+    await fetch("https://stockmate-backend-ocn1.onrender.com/api/products",{
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...form, price: Number(form.price), quantity: Number(form.quantity) }),
@@ -24,7 +24,7 @@ function App() {
   };
 
   const handleDelete = async (id) => {
-    await fetch(`http://localhost:5000/api/products/${id}`, { method: "DELETE" });
+    await fetch(`https://stockmate-backend-ocn1.onrender.com/api/products/${id}`, { method: "DELETE" });
     fetchProducts();
   };
 
