@@ -1,136 +1,167 @@
 import { useState, useEffect } from "react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/products";
+const AUTH_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000/api/products").replace("/products", "/auth/login");
 
-function App() {
+export default function App() {
   const [products, setProducts] = useState([]);
-  const [form, setForm] = useState({ name: "", sku: "", category: "", price: "", quantity: "" });
   const [search, setSearch] = useState("");
-  const [editingId, setEditingId] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState("All");
+  const [form, setForm] = useState({ name: "", sku: "", category: "", price: "", quantity: "" });
+  const [editingId, setEditingId] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [token, setToken] = useState(localStorage.getItem("token") || "");
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [loginError, setLoginError] = useState("");
 
   const fetchProducts = async () => {
-    const res = await fetch(`${API}/api/products`);
-    const data = await res.json();
-    setProducts(data);
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      setProducts(Array.isArray(data) ? data : data.products || data.data || []);
+    } catch { setProducts([]); }
   };
 
   useEffect(() => { fetchProducts(); }, []);
 
-  const handleSubmit = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const payload = { ...form, price: Number(form.price), quantity: Number(form.quantity) };
-    if (editingId) {
-      await fetch(`${API}/api/products/${editingId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      setEditingId(null);
-    } else {
-      await fetch(`${API}/api/products`, {
+    setLoginError("");
+    try {
+      const res = await fetch(AUTH_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(loginForm),
       });
-    }
-    setForm({ name: "", sku: "", category: "", price: "", quantity: "" });
-    fetchProducts();
+      const data = await res.json();
+      if (data.success) {
+        localStorage.setItem("token", data.token);
+        setToken(data.token);
+        setShowLogin(false);
+        setLoginForm({ email: "", password: "" });
+      } else setLoginError(data.message || "Login failed");
+    } catch { setLoginError("Server error"); }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this product?")) return;
-    await fetch(`${API}/api/products/${id}`, { method: "DELETE" });
+  const logout = () => {
+    localStorage.removeItem("token");
+    setToken("");
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!token) return setShowLogin(true);
+    setLoading(true);
+    const payload = { ...form, price: Number(form.price), quantity: Number(form.quantity) };
+    const url = editingId ? `${API_URL}/${editingId}` : API_URL;
+    const method = editingId ? "PUT" : "POST";
+    await fetch(url, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+    setForm({ name: "", sku: "", category: "", price: "", quantity: "" });
+    setEditingId(null);
+    setLoading(false);
     fetchProducts();
   };
 
   const handleEdit = (p) => {
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: p.price, quantity: p.quantity });
+    if (!token) return setShowLogin(true);
+    setForm({ name: p.name, sku: p.sku, category: p.category || "", price: p.price, quantity: p.quantity });
     setEditingId(p._id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const lowStockCount = products.filter(p => p.quantity < 10).length;
-  const totalValue = products.reduce((sum, p) => sum + p.price * p.quantity, 0);
-  const categories = ["All", ...new Set(products.map(p => p.category))];
+  const handleDelete = async (id) => {
+    if (!token) return setShowLogin(true);
+    if (!confirm("Delete this product?")) return;
+    await fetch(`${API_URL}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    fetchProducts();
+  };
 
   const filtered = products.filter(p => {
-    const matchesSearch = (p.name + p.sku + p.category).toLowerCase().includes(search.toLowerCase());
-    const matchesCat = categoryFilter === "All" || p.category === categoryFilter;
-    return matchesSearch && matchesCat;
+    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) || (p.sku || "").toLowerCase().includes(search.toLowerCase());
+    const matchCat = categoryFilter === "All" || p.category === categoryFilter;
+    return matchSearch && matchCat;
   });
 
+  const categories = ["All", ...new Set(products.map(p => p.category).filter(Boolean))];
+  const totalValue = products.reduce((s, p) => s + (p.price * p.quantity), 0);
+  const lowStockCount = products.filter(p => p.quantity < 10).length;
+
   return (
-    <div style={{ maxWidth: "1000px", margin: "0 auto", padding: "24px 16px", fontFamily: "Inter, Arial, sans-serif", background: "#f8fafc", minHeight: "100vh" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: "32px", margin: 0 }}>📦 StockMate</h1>
-        <span style={{ background: "#111827", color: "white", padding: "6px 12px", borderRadius: "20px", fontSize: "13px" }}>
-          {products.length} products • ₹{totalValue.toLocaleString("en-IN")} total value
-        </span>
-      </div>
-      <p style={{ color: "#64748b", marginTop: "4px" }}>Manage your inventory in real-time</p>
-
-      {lowStockCount > 0 && (
-        <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "12px 16px", borderRadius: "10px", margin: "16px 0", fontWeight: "600" }}>
-          ⚠️ {lowStockCount} product{lowStockCount > 1 ? "s" : ""} running low! Restock soon.
+    <div style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "system-ui", padding: "20px" }}>
+      <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <h1 style={{ fontSize: "32px", margin: 0 }}>📦 StockMate</h1>
+            <p style={{ color: "#64748b", margin: "4px 0 20px" }}>Smart Inventory Management</p>
+          </div>
+          {token ? (
+            <button onClick={logout} style={{ background: "#ef4444", color: "white", border: "none", padding: "10px 18px", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>Logout 🔓</button>
+          ) : (
+            <button onClick={() => setShowLogin(true)} style={{ background: "#4f46e5", color: "white", border: "none", padding: "10px 18px", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>Login 🔒</button>
+          )}
         </div>
-      )}
 
-      <form onSubmit={handleSubmit} style={{ background: "white", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)", display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "20px" }}>
-        <input placeholder="Name" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required style={inputStyle} />
-        <input placeholder="SKU" value={form.sku} onChange={e => setForm({...form, sku: e.target.value})} required style={inputStyle} />
-        <input placeholder="Category" value={form.category} onChange={e => setForm({...form, category: e.target.value})} required style={inputStyle} />
-        <input type="number" placeholder="Price ₹" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required style={inputStyle} />
-        <input type="number" placeholder="Qty" value={form.quantity} onChange={e => setForm({...form, quantity: e.target.value})} required style={inputStyle} />
-        <button type="submit" style={{ background: editingId ? "#f59e0b" : "#2563eb", color: "white", border: "none", padding: "10px 20px", borderRadius: "8px", cursor: "pointer", fontWeight: "700" }}>
-          {editingId ? "Update Product" : "+ Add Product"}
-        </button>
-        {editingId && <button type="button" onClick={() => { setEditingId(null); setForm({ name: "", sku: "", category: "", price: "", quantity: "" }); }} style={{ background: "#e5e7eb", border: "none", padding: "10px 16px", borderRadius: "8px", cursor: "pointer" }}>Cancel</button>}
-      </form>
+        {!token && <div style={{ background: "#fef3c7", padding: "12px", borderRadius: "10px", marginBottom: "16px", textAlign: "center" }}>👀 Viewing as Guest - <b>Login to Add / Edit / Delete</b></div>}
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
-        <input placeholder="🔍 Search by name, SKU, category..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: "220px" }} />
-        <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} style={inputStyle}>
-          {categories.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: "12px", marginBottom: "20px" }}>
+          <div style={{ background: "white", padding: "16px", borderRadius: "12px" }}><div>📦 Total Products</div><b style={{ fontSize: "24px" }}>{products.length}</b></div>
+          <div style={{ background: "white", padding: "16px", borderRadius: "12px" }}><div>💰 Total Value</div><b style={{ fontSize: "24px" }}>₹{totalValue.toLocaleString()}</b></div>
+          <div style={{ background: "white", padding: "16px", borderRadius: "12px" }}><div>⚠️ Low Stock</div><b style={{ fontSize: "24px", color: "#ef4444" }}>{lowStockCount}</b></div>
+        </div>
 
-      <div style={{ background: "white", borderRadius: "12px", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr style={{ background: "#f1f5f9", textAlign: "left" }}>
-            <th style={thStyle}>Name</th><th style={thStyle}>SKU</th><th style={thStyle}>Category</th><th style={thStyle}>Price</th><th style={thStyle}>Qty</th><th style={thStyle}>Status</th><th style={thStyle}>Action</th>
-          </tr></thead>
-          <tbody>
-            {filtered.map(p => (
-              <tr key={p._id} style={{ borderTop: "1px solid #e2e8f0" }}>
-                <td style={tdStyle}><b>{p.name}</b></td>
-                <td style={tdStyle}>{p.sku}</td>
-                <td style={tdStyle}><span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "4px 8px", borderRadius: "12px", fontSize: "12px" }}>{p.category}</span></td>
-                <td style={tdStyle}>₹{p.price}</td>
-                <td style={tdStyle}>{p.quantity}</td>
-                <td style={tdStyle}>
-                  {p.quantity === 0 ? <span style={badge("#fef2f2", "#dc2626")}>Out of Stock</span>
-                  : p.quantity < 10 ? <span style={badge("#fef3c7", "#d97706")}>⚠️ Low Stock</span>
-                  : <span style={badge("#dcfce7", "#16a34a")}>In Stock</span>}
-                </td>
-                <td style={tdStyle}>
-                  <button onClick={() => handleEdit(p)} style={btn("#f59e0b")}>Edit</button>{" "}
-                  <button onClick={() => handleDelete(p._id)} style={btn("#ef4444")}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filtered.length === 0 && <p style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>No products found. Try a different search.</p>}
+        {token && (
+          <form onSubmit={handleSubmit} style={{ background: "white", padding: "20px", borderRadius: "12px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "10px", marginBottom: "20px" }}>
+            <input required placeholder="Product Name *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} style={{ padding: "10px", borderRadius: "8px", border: "1px solid #ddd" }} />
+            <input required placeholder="SKU *" value={form.sku} onChange={e => setForm({ ...form, sku: e.target.value })} style={{ padding: "10px", borderRadius: "8px", border: "1px solid #ddd" }} />
+            <input placeholder="Category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} style={{ padding: "10px", borderRadius: "8px", border: "1px solid #ddd" }} />
+            <input required type="number" placeholder="Price *" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} style={{ padding: "10px", borderRadius: "8px", border: "1px solid #ddd" }} />
+            <input required type="number" placeholder="Quantity *" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} style={{ padding: "10px", borderRadius: "8px", border: "1px solid #ddd" }} />
+            <button style={{ background: editingId ? "#f59e0b" : "#4f46e5", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>{loading ? "Saving..." : editingId ? "Update Product" : "+ Add Product"}</button>
+            {editingId && <button type="button" onClick={() => { setEditingId(null); setForm({ name: "", sku: "", category: "", price: "", quantity: "" }); }} style={{ background: "#e2e8f0", border: "none", borderRadius: "8px", cursor: "pointer" }}>Cancel</button>}
+          </form>
+        )}
+
+        <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
+          <input placeholder="🔍 Search by name or SKU..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: 1, minWidth: "200px", padding: "11px", borderRadius: "8px", border: "1px solid #ddd" }} />
+          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} style={{ padding: "11px", borderRadius: "8px", border: "1px solid #ddd" }}>{categories.map(c => <option key={c} value={c}>{c}</option>)}</select>
+        </div>
+
+        <div style={{ background: "white", borderRadius: "12px", overflow: "hidden" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr style={{ background: "#f8fafc", textAlign: "left" }}><th style={{ padding: "12px" }}>Product</th><th style={{ padding: "12px" }}>SKU</th><th style={{ padding: "12px" }}>Price</th><th style={{ padding: "12px" }}>Qty</th><th style={{ padding: "12px" }}>Status</th><th style={{ padding: "12px" }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(p => (
+                <tr key={p._id} style={{ borderTop: "1px solid #f1f5f9" }}>
+                  <td style={{ padding: "12px" }}><b>{p.name}</b><br /><span style={{ color: "#64748b", fontSize: "12px" }}>{p.category}</span></td>
+                  <td style={{ padding: "12px" }}>{p.sku}</td>
+                  <td style={{ padding: "12px" }}>₹{p.price}</td>
+                  <td style={{ padding: "12px" }}>{p.quantity}</td>
+                  <td style={{ padding: "12px" }}>{p.quantity < 10 ? <span style={{ background: "#fee2e2", color: "#dc2626", padding: "4px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "bold" }}>⚠️ Low Stock</span> : <span style={{ background: "#dcfce7", color: "#16a34a", padding: "4px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "bold" }}>In Stock</span>}</td>
+                  <td style={{ padding: "12px" }}>
+                    {token ? <><button onClick={() => handleEdit(p)} style={{ background: "#e0e7ff", border: "none", padding: "6px 10px", borderRadius: "6px", cursor: "pointer", marginRight: "6px" }}>✏️ Edit</button><button onClick={() => handleDelete(p._id)} style={{ background: "#fee2e2", border: "none", padding: "6px 10px", borderRadius: "6px", cursor: "pointer" }}>🗑️ Delete</button></> : <span style={{ color: "#94a3b8", fontSize: "12px" }}>Login to edit</span>}
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && <tr><td colSpan="6" style={{ padding: "30px", textAlign: "center", color: "#94a3b8" }}>No products found</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        {showLogin && (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 99 }}>
+            <form onSubmit={handleLogin} style={{ background: "white", padding: "28px", borderRadius: "14px", width: "320px" }}>
+              <h2 style={{ marginTop: 0 }}>🔒 Admin Login</h2>
+              <input required type="email" placeholder="Email" value={loginForm.email} onChange={e => setLoginForm({ ...loginForm, email: e.target.value })} style={{ width: "100%", padding: "11px", marginBottom: "10px", borderRadius: "8px", border: "1px solid #ddd", boxSizing: "border-box" }} />
+              <input required type="password" placeholder="Password" value={loginForm.password} onChange={e => setLoginForm({ ...loginForm, password: e.target.value })} style={{ width: "100%", padding: "11px", marginBottom: "10px", borderRadius: "8px", border: "1px solid #ddd", boxSizing: "border-box" }} />
+              {loginError && <div style={{ color: "red", fontSize: "13px", marginBottom: "10px" }}>{loginError}</div>}
+              <button style={{ width: "100%", background: "#4f46e5", color: "white", border: "none", padding: "11px", borderRadius: "8px", fontWeight: "bold", cursor: "pointer" }}>Login</button>
+              <button type="button" onClick={() => setShowLogin(false)} style={{ width: "100%", background: "transparent", border: "none", padding: "10px", cursor: "pointer", color: "#64748b" }}>Cancel</button>
+              <p style={{ fontSize: "11px", color: "#94a3b8", textAlign: "center" }}>Demo: admin@stockmate.com / stock123</p>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-
-const inputStyle = { padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", fontSize: "14px", outline: "none" };
-const thStyle = { padding: "12px 16px", fontSize: "12px", color: "#64748b", textTransform: "uppercase" };
-const tdStyle = { padding: "12px 16px", fontSize: "14px" };
-const badge = (bg, color) => ({ background: bg, color, padding: "4px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "600" });
-const btn = (bg) => ({ background: bg, color: "white", border: "none", padding: "6px 12px", borderRadius: "6px", cursor: "pointer", fontSize: "13px" });
-
-export default App;
