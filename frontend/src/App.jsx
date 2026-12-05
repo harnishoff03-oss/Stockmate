@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/products";
-const AUTH_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000/api/products").replace("/products", "/auth/login");
+const API_URL = "https://stockmate-backend-ocn1.onrender.com/api/products"
+const AUTH_URL = "https://stockmate-backend-ocn1.onrender.com/api/auth/login"
 
 export default function App() {
   const [products, setProducts] = useState([]);
@@ -16,17 +16,17 @@ export default function App() {
   const [loginError, setLoginError] = useState("");
 
   const fetchProducts = async () => {
-<<<<<<< HEAD
+
     const res = await fetch("https://stockmate-backend-ocn1.onrender.com/api/products");
     const data = await res.json();
     setProducts(data);
-=======
+
     try {
       const res = await fetch(API_URL);
       const data = await res.json();
       setProducts(Array.isArray(data) ? data : data.products || data.data || []);
     } catch { setProducts([]); }
->>>>>>> 6a232801070b6f060adf2428be69fdd31ed00f1b
+      6a232801070b6f060adf2428be69fdd31ed00f1b
   };
 
   useEffect(() => { fetchProducts(); }, []);
@@ -85,13 +85,13 @@ export default function App() {
   };
 
   const handleDelete = async (id) => {
-<<<<<<< HEAD
+
     await fetch(`https://stockmate-backend-ocn1.onrender.com/api/products/${id}`, { method: "DELETE" });
-=======
+
     if (!token) return setShowLogin(true);
     if (!confirm("Delete this product?")) return;
     await fetch(`${API_URL}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
->>>>>>> 6a232801070b6f060adf2428be69fdd31ed00f1b
+    6a232801070b6f060adf2428be69fdd31ed00f1b
     fetchProducts();
   };
 
