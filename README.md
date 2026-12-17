@@ -190,3 +190,42 @@ GitHub: https://github.com/harnishoff03-oss
 
 ### 4. Product Management
 ![Product Management](screenshots/product-management.png.png)
+
+## ✨ Features
+
+- Secure Admin Login and Authentication
+- Add new inventory products.
+- Edit existing product details.
+- Delete products from inventory.
+- Search products by name or SKU.
+- Filter products by category.
+- Real-time inventory statistics.
+- Total product value calculation.
+- Low-stock monitoring.
+- MongoDB database integration.
+- Responsive user interface.
+
+## 🛠️ Technologies Used
+
+**Frontend**
+- React.js
+- JavaScript
+- HTML5
+- CSS3
+- Vite
+
+**Backend**
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- JWT Authentication
+- bcrypt
+
+**Tools & Deployment**
+- Visual Studio Code
+- Git & GitHub
+- GitHub Desktop
+- Vercel (Frontend)
+- Render (Backend)
+- MongoDB Atlas (Database)
