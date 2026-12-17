@@ -177,3 +177,16 @@ GitHub: https://github.com/harnishoff03-oss
 ---
 
  If you find this project useful, consider giving the repository a star!
+ ## 📸 Project Screenshots
+
+### 1. Dashboard
+![StockMate Dashboard](screenshots/dashboard.png.png)
+
+### 2. Admin Login
+![Admin Login](screenshots/admin-login.png.png)
+
+### 3. Add Product
+![Add Product](screenshots/add-product.png.png)
+
+### 4. Product Management
+![Product Management](screenshots/product-management.png.png)
