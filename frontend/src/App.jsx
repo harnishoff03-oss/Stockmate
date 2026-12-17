@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 
-const API_URL = "https://stockmate-backend-ocn1.onrender.com/api/products"
-const AUTH_URL = "https://stockmate-backend-ocn1.onrender.com/api/auth/login"
+const API_URL = "http://localhost:5000/api/products";
+
+const AUTH_URL = "http://localhost:5000/api/auth/login";
 
 export default function App() {
   const [products, setProducts] = useState([]);
@@ -14,20 +15,28 @@ export default function App() {
   const [showLogin, setShowLogin] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginError, setLoginError] = useState("");
-
+     
   const fetchProducts = async () => {
+  try {
+    const res = await fetch(API_URL);
 
-    const res = await fetch("https://stockmate-backend-ocn1.onrender.com/api/products");
+    if (!res.ok) {
+      throw new Error("Failed to fetch products");
+    }
+
     const data = await res.json();
-    setProducts(data);
 
-    try {
-      const res = await fetch(API_URL);
-      const data = await res.json();
-      setProducts(Array.isArray(data) ? data : data.products || data.data || []);
-    } catch { setProducts([]); }
-      6a232801070b6f060adf2428be69fdd31ed00f1b
-  };
+    setProducts(
+      Array.isArray(data)
+        ? data
+        : data.products || data.data || []
+    );
+
+  } catch (error) {
+    console.error("Fetch products error:", error);
+    setProducts([]);
+  }
+};
 
   useEffect(() => { fetchProducts(); }, []);
 
@@ -56,26 +65,70 @@ export default function App() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    await fetch("https://stockmate-backend-ocn1.onrender.com/api/products",{
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, price: Number(form.price), quantity: Number(form.quantity) }),
+  if (!token) {
+    setShowLogin(true);
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const payload = {
+      ...form,
+      price: Number(form.price),
+      quantity: Number(form.quantity)
+    };
+
+    const url = editingId
+      ? `${API_URL}/${editingId}`
+      : API_URL;
+
+    const method = editingId ? "PUT" : "POST";
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
     });
 
-    if (!token) return setShowLogin(true);
-    setLoading(true);
-    const payload = { ...form, price: Number(form.price), quantity: Number(form.quantity) };
-    const url = editingId ? `${API_URL}/${editingId}` : API_URL;
-    const method = editingId ? "PUT" : "POST";
-    await fetch(url, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    6a232801070b6f060adf2428be69fdd31ed00f1b
-    setForm({ name: "", sku: "", category: "", price: "", quantity: "" });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Unable to save product");
+    }
+
+    setForm({
+      name: "",
+      sku: "",
+      category: "",
+      price: "",
+      quantity: ""
+    });
+
     setEditingId(null);
+
+    await fetchProducts();
+
+    alert(
+      editingId
+        ? "Product updated successfully!"
+        : "Product added successfully!"
+    );
+
+  } catch (error) {
+    console.error("Product save error:", error);
+    alert(error.message);
+
+  } finally {
     setLoading(false);
-    fetchProducts();
-  };
+  }
+};
+   
 
   const handleEdit = (p) => {
     if (!token) return setShowLogin(true);
@@ -84,16 +137,40 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDelete = async (id) => {
+ const handleDelete = async (id) => {
 
-    await fetch(`https://stockmate-backend-ocn1.onrender.com/api/products/${id}`, { method: "DELETE" });
+  if (!token) {
+    setShowLogin(true);
+    return;
+  }
 
-    if (!token) return setShowLogin(true);
-    if (!confirm("Delete this product?")) return;
-    await fetch(`${API_URL}/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-    6a232801070b6f060adf2428be69fdd31ed00f1b
-    fetchProducts();
-  };
+  if (!window.confirm("Are you sure you want to delete this product?")) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_URL}/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Unable to delete product");
+    }
+
+    await fetchProducts();
+
+    alert("Product deleted successfully!");
+
+  } catch (error) {
+    console.error("Delete product error:", error);
+    alert(error.message);
+  }
+};
 
   const filtered = products.filter(p => {
     const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) || (p.sku || "").toLowerCase().includes(search.toLowerCase());
