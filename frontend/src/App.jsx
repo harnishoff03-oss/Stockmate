@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 
-const API_URL = "http://localhost:5000/api/products";
+const API_URL = "https://stockmate-backend-ocn1.onrender.com/api/products";
 
-const AUTH_URL = "http://localhost:5000/api/auth/login";
+const AUTH_URL = "https://stockmate-backend-ocn1.onrender.com/api/auth/login";
 
 export default function App() {
   const [products, setProducts] = useState([]);
